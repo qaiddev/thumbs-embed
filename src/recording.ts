@@ -11,6 +11,7 @@
  */
 
 import { h } from "./dom";
+import { redactCardNumbers } from "./redact";
 import featureStyles from "./styles-video.css?inline";
 import { isEmbedElement } from "./dom-utils";
 import { captureNetworkErrors, type NetworkCapture } from "./network-capture";
@@ -461,7 +462,7 @@ export class RecordingController {
 
     const formData = new FormData();
     formData.append("video", this.recordedBlob, `recording.${this.recordedBlob.type.includes("mp4") ? "mp4" : "webm"}`);
-    formData.append("pageUrl", window.location.href);
+    formData.append("pageUrl", redactCardNumbers(window.location.href));
     formData.append("visitorId", this.host.visitorId);
 
     if (this.host.config.apiKey) {

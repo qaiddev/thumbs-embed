@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   isDomScreenshotSupported,
   captureDomScreenshot,
+  maskSensitiveFields,
+  MASK,
   _setHtml2CanvasImporter,
 } from "./screenshot-dom";
 
@@ -262,5 +264,86 @@ describe("captureDomScreenshot", () => {
   it("should use default options when none provided", async () => {
     await captureDomScreenshot();
     expect(mockCanvas.toDataURL).toHaveBeenCalledWith("image/webp", 0.8);
+  });
+});
+
+describe("maskSensitiveFields (WebRTC skimmer audit, 2026-11)", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+    document.head.querySelectorAll("style").forEach((el) => el.remove());
+  });
+
+  function field(html: string, value: string): HTMLInputElement | HTMLTextAreaElement {
+    document.body.innerHTML = html;
+    const el = document.body.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea")!;
+    el.value = value;
+    return el;
+  }
+
+  it.each([
+    ['<input autocomplete="cc-number">', "4242424242424242"],
+    ['<input autocomplete="shipping cc-csc">', "123"],
+    ['<input autocomplete="cc-exp">', "12/29"],
+    ['<input type="password">', "hunter2"],
+    ['<input autocomplete="one-time-code">', "123456"],
+    ['<input name="cardNumber">', "4242"],
+    ['<input id="cvv">', "123"],
+    ['<input aria-label="Security code">', "123"],
+    ['<input name="note">', "my card is 4242 4242 4242 4242"],
+    ['<textarea name="note"></textarea>', "4242-4242-4242-4242"],
+    ['<div data-qaid-redact><input name="anything"></div>', "secret"],
+  ])("masks %s", (html, value) => {
+    const el = field(html, value);
+    maskSensitiveFields(document);
+    expect(el.value).toBe(MASK);
+  });
+
+  it("leaves ordinary fields, and empty sensitive ones, alone", () => {
+    const el = field('<input name="email">', "a@b.example");
+    maskSensitiveFields(document);
+    expect(el.value).toBe("a@b.example");
+    const empty = field('<input autocomplete="cc-number">', "");
+    maskSensitiveFields(document);
+    expect(empty.value).toBe("");
+  });
+
+  it("clears a card select and greys out a data-qaid-redact block", () => {
+    document.body.innerHTML =
+      '<select autocomplete="cc-exp-month"><option>01</option><option selected>12</option></select>' +
+      '<p data-qaid-redact>Card ending 4242</p>';
+    maskSensitiveFields(document);
+    expect(document.querySelector("select")!.selectedIndex).toBe(-1);
+    const style = document.head.querySelector("style")!;
+    expect(style.textContent).toContain("[data-qaid-redact]");
+    expect(style.textContent).toContain("color:transparent");
+  });
+
+  it("adds no style when nothing is marked", () => {
+    field('<input name="q">', "x");
+    maskSensitiveFields(document);
+    expect(document.head.querySelector("style")).toBeNull();
+  });
+
+  it("captureDomScreenshot masks html2canvas's copy, not the live page", async () => {
+    const live = field('<input autocomplete="cc-number">', "4242424242424242");
+    const clone = document.implementation.createHTMLDocument("clone");
+    clone.body.innerHTML = '<input autocomplete="cc-number">';
+    const cloned = clone.body.querySelector("input")!;
+    cloned.value = "4242424242424242";
+    const canvas = {
+      width: 10,
+      height: 10,
+      getContext: vi.fn().mockReturnValue({ drawImage: vi.fn() }),
+      toDataURL: vi.fn().mockReturnValue("data:image/webp;base64,x"),
+    };
+    h2c = vi.fn(async (_el: unknown, opts: { onclone: (d: Document) => void }) => {
+      opts.onclone(clone);
+      return canvas;
+    });
+    _setHtml2CanvasImporter(() => Promise.resolve({ default: (...a: unknown[]) => h2c(...a) }));
+    await captureDomScreenshot();
+    _setHtml2CanvasImporter(null);
+    expect(cloned.value).toBe(MASK);
+    expect(live.value).toBe("4242424242424242");
   });
 });

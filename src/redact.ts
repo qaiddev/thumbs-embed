@@ -12,7 +12,8 @@
  *  - A response body is replaced by REDACTED when the status is 401 or 403, or
  *    the URL looks like sign-in, auth, token, password, session or OAuth.
  *  - URL query (and fragment) parameters named like a credential have their
- *    values replaced, and any user:password@ is removed.
+ *    values replaced, any user:password@ is removed, and card numbers
+ *    anywhere in the URL are replaced.
  *  - Console messages and kept response bodies have obvious secrets replaced:
  *    Bearer/Basic credentials, JWTs, password=… style pairs, long hex or
  *    base64 keys, and card-number-like digit runs. Each is then capped.
@@ -33,6 +34,28 @@ const SENSITIVE_PARAM = /token|key|secret|pass(word|wd)?|pwd|code|sess|auth|sig|
 const SECRET_KEY =
   "(?:password|passwd|pwd|pass|secret|token|access_token|refresh_token|id_token|api[_-]?key|apikey|client_secret|private[_-]?key|session(?:id)?|auth(?:orization)?|cookie|set-cookie|otp|pin|cvv|cvc|ssn)";
 
+/**
+ * Card-number-like runs: 13 to 19 digits, optionally grouped by spaces or
+ * dashes, that pass the Luhn check (so a Date.now() stays readable).
+ */
+const CARD_RUN = /\b\d(?:[ -]?\d){12,18}\b/g;
+
+const cardReplacement = (m: string): string => (luhn(m.replace(/\D/g, "")) ? REDACTED : m);
+
+/** True when `text` holds a card-number-like run. */
+export function hasCardNumber(text: string): boolean {
+  return (text.match(CARD_RUN) ?? []).some((m) => luhn(m.replace(/\D/g, "")));
+}
+
+/**
+ * `text` with card-number-like runs replaced and nothing else touched. For
+ * fields a team relies on reading as they are (the page URL, the clicked
+ * element's text), where the full redactText would cut too much.
+ */
+export function redactCardNumbers(text: string): string {
+  return text.replace(CARD_RUN, cardReplacement);
+}
+
 const TEXT_RULES: Array<[RegExp, string | ((m: string, ...g: string[]) => string)]> = [
   // Authorization header values.
   [/\b(Bearer|Basic|Token|Digest)\s+[A-Za-z0-9._~+/=-]{8,}/gi, (_m, scheme: string) => `${scheme} ${REDACTED}`],
@@ -50,9 +73,8 @@ const TEXT_RULES: Array<[RegExp, string | ((m: string, ...g: string[]) => string
     new RegExp(`(\\b${SECRET_KEY}\\s*[=:]\\s*)(?!["'\\s]|(?:Bearer|Basic|Token|Digest)\\s|\\[redacted\\])[^\\s&;,"'}]+`, "gi"),
     (_m, head: string) => `${head}${REDACTED}`,
   ],
-  // Card-number-like runs: 13 to 19 digits, optionally grouped by spaces or
-  // dashes, that pass the Luhn check (so a Date.now() stays readable).
-  [/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (luhn(m.replace(/\D/g, "")) ? REDACTED : m)],
+  // Card-number-like runs (see redactCardNumbers).
+  [CARD_RUN, cardReplacement],
   // Long hex strings (API keys, hashes, session ids).
   [/\b[A-Fa-f0-9]{32,}\b/g, REDACTED],
   // Long base64 / base64url / prefixed keys (sk_live_…, ghp_…): 32+
@@ -127,7 +149,7 @@ export function redactUrl(raw: string): string {
     const hash = new URLSearchParams(url.hash.slice(1));
     if (redactParams(hash)) url.hash = hash.toString().replace(/%5Bredacted%5D/g, REDACTED);
   }
-  const out = url.href;
+  const out = redactCardNumbers(url.href);
   const relative = !/^[a-z][a-z0-9+.-]*:/i.test(raw) && !raw.startsWith("//");
   return relative && out.startsWith(base) ? out.slice(base.length) : out;
 }

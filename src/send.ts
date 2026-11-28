@@ -10,6 +10,7 @@
  */
 
 import { launchQuest, type QuestInstance } from "./quest-launcher";
+import { redactCardNumbers } from "./redact";
 import type { ModalController } from "./modal";
 import type {
   ResolvedFeedbackConfig,
@@ -140,10 +141,12 @@ export async function submitFeedback(host: SendHost): Promise<void> {
 
   const payload: FeedbackPayload = {
     feedbackType: feedbackData.feedbackType!,
-    pageUrl: window.location.href,
+    // A card number in the URL or in the clicked element's text is the one
+    // thing cut from these; teams read the rest as is.
+    pageUrl: redactCardNumbers(window.location.href),
     apiKey: config.apiKey || undefined,
     elementSelector: feedbackData.elementSelector,
-    elementText: feedbackData.elementText,
+    elementText: feedbackData.elementText && redactCardNumbers(feedbackData.elementText),
     consoleErrors: [...feedbackData.consoleErrors],
     screenWidth: window.innerWidth,
     screenHeight: window.innerHeight,

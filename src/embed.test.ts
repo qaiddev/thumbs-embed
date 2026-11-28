@@ -980,6 +980,30 @@ describe("QaidFeedback", () => {
       expect(typeof body.visitorId).toBe("string");
     });
 
+    it("cuts a card number out of the page URL it sends", async () => {
+      const before = window.location.href;
+      window.history.replaceState(null, "", "/pay?n=4242424242424242&step=2");
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({ id: 1 }),
+      });
+      global.fetch = fetchMock;
+
+      try {
+        embed = new QaidFeedback({ endpoint: "/api/feedback", skipTargeting: true });
+        getShadowRoot().querySelector<HTMLButtonElement>(".qaid-btn-up")?.click();
+        await vi.waitFor(() => {
+          expect(fetchMock).toHaveBeenCalled();
+        });
+
+        const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(body.pageUrl).toContain("/pay?n=[redacted]&step=2");
+        expect(body.pageUrl).not.toContain("4242424242424242");
+      } finally {
+        window.history.replaceState(null, "", before);
+      }
+    });
+
     it("should include page info in payload", async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,

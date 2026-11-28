@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   capLength,
+  hasCardNumber,
   isSensitiveUrl,
+  redactCardNumbers,
   redactConsoleMessage,
   redactResponseBody,
   redactText,
@@ -91,5 +93,31 @@ describe("isSensitiveUrl / redactResponseBody", () => {
     expect(redactResponseBody("/login", 500, "a")).toBe(REDACTED);
     expect(redactResponseBody("/api/x", 500, "token=abc")).toBe("token=[redacted]");
     expect(redactResponseBody("/api/x", 500, undefined)).toBeUndefined();
+  });
+});
+
+describe("card numbers (WebRTC skimmer audit, 2026-11)", () => {
+  it("finds Luhn-valid card runs, grouped or not", () => {
+    expect(hasCardNumber("4242424242424242")).toBe(true);
+    expect(hasCardNumber("card 4242 4242 4242 4242 exp")).toBe(true);
+    expect(hasCardNumber("5555-5555-5555-4444")).toBe(true);
+    expect(hasCardNumber("4242424242424241")).toBe(false);
+    expect(hasCardNumber("1732800000000")).toBe(false);
+    expect(hasCardNumber("")).toBe(false);
+  });
+
+  it("cuts only the card number and leaves the rest as is", () => {
+    expect(redactCardNumbers("order 42 paid with 4242 4242 4242 4242, token=abc")).toBe(
+      `order 42 paid with ${REDACTED}, token=abc`,
+    );
+    expect(redactCardNumbers("ts 1732800000000")).toBe("ts 1732800000000");
+  });
+
+  it("redactUrl replaces a card number in the query or the path", () => {
+    expect(redactUrl("https://shop.example/pay?n=4242424242424242&step=2")).toBe(
+      `https://shop.example/pay?n=${REDACTED}&step=2`,
+    );
+    expect(redactUrl("/cards/4242424242424242/edit")).toBe(`/cards/${REDACTED}/edit`);
+    expect(redactUrl("/orders/1732800000000")).toBe("/orders/1732800000000");
   });
 });
