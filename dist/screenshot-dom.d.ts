@@ -21,6 +21,17 @@ export declare function _setHtml2CanvasImporter(fn: (() => Promise<Html2CanvasMo
  * Requires canvas and basic DOM APIs
  */
 export declare function isDomScreenshotSupported(): boolean;
+/** What a masked field shows instead of its value. */
+export declare const MASK = "\u2022\u2022\u2022\u2022";
+/**
+ * Hide what a visitor typed into sensitive fields, in html2canvas's copy of
+ * the page (never the live page). A screenshot of a checkout would otherwise
+ * carry the card number to qaid's server. Masked: card fields
+ * (`autocomplete="cc-…"`, or a name like card number / CVV), passwords,
+ * one-time codes, any field whose value holds a card number, and everything
+ * inside an element marked `data-qaid-redact`, which is drawn as a grey box.
+ */
+export declare function maskSensitiveFields(doc: Document): void;
 /**
  * Capture a screenshot of the current page using html2canvas
  * Returns a base64-encoded WebP data URL, or null on failure

@@ -12,7 +12,8 @@
  *  - A response body is replaced by REDACTED when the status is 401 or 403, or
  *    the URL looks like sign-in, auth, token, password, session or OAuth.
  *  - URL query (and fragment) parameters named like a credential have their
- *    values replaced, and any user:password@ is removed.
+ *    values replaced, any user:password@ is removed, and card numbers
+ *    anywhere in the URL are replaced.
  *  - Console messages and kept response bodies have obvious secrets replaced:
  *    Bearer/Basic credentials, JWTs, password=… style pairs, long hex or
  *    base64 keys, and card-number-like digit runs. Each is then capped.
@@ -20,6 +21,14 @@
 export declare const REDACTED = "[redacted]";
 /** Longest console message kept, in characters. */
 export declare const MAX_CONSOLE_MESSAGE = 1000;
+/** True when `text` holds a card-number-like run. */
+export declare function hasCardNumber(text: string): boolean;
+/**
+ * `text` with card-number-like runs replaced and nothing else touched. For
+ * fields a team relies on reading as they are (the page URL, the clicked
+ * element's text), where the full redactText would cut too much.
+ */
+export declare function redactCardNumbers(text: string): string;
 /** Replace obvious secrets in free text. */
 export declare function redactText(text: string): string;
 /** Cut `text` to `max` characters, marking the cut. */

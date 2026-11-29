@@ -237,6 +237,19 @@ new QaidFeedback({
 
 Screenshots use the browser's Screen Capture API. The user will see a permission dialog. If they decline or the API is unavailable, the feedback is still submitted without a screenshot.
 
+A screenshot drawn from the page (`screenshotMethod: "dom"`) never shows what a visitor typed into a sensitive field. Since 1.19.0 these are drawn as `••••`:
+
+- card fields: `autocomplete="cc-…"`, or a name, id or label like card number, CVV, CVC or security code
+- `type="password"` and `autocomplete="one-time-code"`
+- any field whose value holds a card number (13 to 19 digits that pass the Luhn check)
+- every field inside an element marked `data-qaid-redact`, which is itself drawn as a grey box
+
+```html
+<div data-qaid-redact>Card ending 4242, expires 12/29</div>
+```
+
+Only the hidden copy html2canvas draws from is changed, never the page. A screen capture (`"permission"`) records pixels, so it cannot mask fields; the visitor can pick areas to blur before a video is sent. A card number is also cut from the page URL and the clicked element's text sent with a report.
+
 ### Linking buttons to quests
 
 Instead of the optional message box, a button can open a **quest** — a short questionnaire powered by [`@qaiddev/quests-embed`](https://www.npmjs.com/package/@qaiddev/quests-embed). You can ask one set of questions after a thumbs-up, a different set after a thumbs-down, and another after a video recording is sent. The quest widget is loaded from a CDN once the page is idle, along with each linked quest's definition, so a click opens the quest at once with no server round trip; the thumbs bundle itself stays zero-dependency. If it can't load, the classic message box is shown instead.
@@ -271,8 +284,8 @@ The embed runs on your page with your page's rights, so treat it like any other 
 
 ```html
 <script
-  src="https://unpkg.com/@qaiddev/thumbs-embed@1.18.0/dist/embed.js"
-  integrity="sha384-ecWKhJZBzijhGOPHy9cr5rczNWmAdl+Bo/rrRKYVR2rryfteaIj8t8xhGwoinm0t"
+  src="https://unpkg.com/@qaiddev/thumbs-embed@1.19.0/dist/embed.js"
+  integrity="sha384-gq0cTnCp4Fsa6EdBosUFqShn4knsZrcjX057T/dLV2DUoi8xge0bSLefyIvHAWWT"
   crossorigin="anonymous"
   defer
   data-endpoint="https://qaid.dev/api/feedback"
@@ -280,8 +293,8 @@ The embed runs on your page with your page's rights, so treat it like any other 
 ></script>
 ```
 
-- The `@1.18.0` pins the release. Without it unpkg serves the newest release, and a hash can never match for long.
-- `integrity` is the sha384 of `dist/embed.js` for that release. It is in each release's notes; to work it out yourself: `curl -s https://unpkg.com/@qaiddev/thumbs-embed@1.18.0/dist/embed.js | openssl dgst -sha384 -binary | openssl base64 -A`.
+- The `@1.19.0` pins the release. Without it unpkg serves the newest release, and a hash can never match for long.
+- `integrity` is the sha384 of `dist/embed.js` for that release. It is in each release's notes; to work it out yourself: `curl -s https://unpkg.com/@qaiddev/thumbs-embed@1.19.0/dist/embed.js | openssl dgst -sha384 -binary | openssl base64 -A`.
 - `crossorigin="anonymous"` is required for the browser to check a hash on a file from another origin.
 - **What the one hash covers.** When the tag carries `integrity`, every file `embed.js` loads after itself is checked too, with hashes baked in when the release was built:
   - Browsers that enforce import-map `integrity` (Chrome 127+, Safari 18+, Firefox 138+) get the small code-split build (about 14 KB gzipped at start-up). `embed.js` adds an import map listing the sha384 of `loader.js` and every lazy chunk, and the browser refuses any chunk whose bytes differ.
@@ -295,7 +308,7 @@ The embed runs on your page with your page's rights, so treat it like any other 
 A policy that lets the embed work and nothing else from its side:
 
 ```
-script-src 'self' https://unpkg.com/@qaiddev/thumbs-embed@1.18.0/ https://unpkg.com/@qaiddev/quests-embed@1.12.1/;
+script-src 'self' https://unpkg.com/@qaiddev/thumbs-embed@1.19.0/ https://unpkg.com/@qaiddev/quests-embed@1.12.1/;
 style-src 'self' 'unsafe-inline';
 connect-src 'self' https://qaid.dev;
 img-src 'self' data: blob:;
@@ -450,7 +463,7 @@ Since 1.15.0 the snippet can be just the endpoint and the key. The embed
 fetches the rest when it starts.
 
 ```html
-<script src="https://unpkg.com/@qaiddev/thumbs-embed@1.18.0/dist/embed.js" defer
+<script src="https://unpkg.com/@qaiddev/thumbs-embed@1.19.0/dist/embed.js" defer
   data-api-key="YOUR_KEY"
   data-endpoint="https://qaid.dev/api/feedback"
   data-remote-config="true"></script>
